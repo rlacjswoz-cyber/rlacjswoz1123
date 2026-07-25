@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>중2 과학 - 진자 운동 가상 실험실</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            touch-action: manipulation;
+        }
+        canvas {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <header class="bg-slate-800/90 backdrop-blur border-b border-slate-700 sticky top-0 z-50 px-4 py-3 shadow-lg">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-3">
+                <div class="bg-indigo-600 p-2 rounded-xl text-white shadow-md shadow-indigo-600/30">
+                    <i class="fa-solid fa-atom text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-white tracking-wide">진자 운동 가상 실험실</h1>
+                    <p class="text-xs text-slate-400">중학교 2학년 과학 | 운동과 에너지 탐구</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2 text-xs bg-slate-700/60 px-3 py-1.5 rounded-full border border-slate-600">
+                <span id="engineStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                <span id="engineStatusText" class="text-slate-300">실험 정지 중</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto w-full p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
+
+        <!-- Left Column: Interactive Physics Canvas & Controls -->
+        <section class="lg:col-span-7 flex flex-col gap-4">
+            
+            <!-- Canvas Container Card -->
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-xl flex flex-col relative overflow-hidden">
+                
+                <!-- Status Bar Badges -->
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3 z-10">
+                    <div class="flex items-center gap-2">
+                        <span class="bg-slate-900/90 backdrop-blur px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-700 text-indigo-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-stopwatch text-indigo-400"></i> 경과 시간: <span id="timeDisplay" class="font-mono text-white font-bold text-sm">0.00</span>s
+                        </span>
+                        <span class="bg-slate-900/90 backdrop-blur px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-700 text-amber-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-rotate text-amber-400"></i> 왕복 횟수: <span id="cycleDisplay" class="font-mono text-white font-bold text-sm">0</span>회
+                        </span>
+                    </div>
+                    <div class="bg-emerald-950/80 border border-emerald-500/40 px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-200">
+                        1회 왕복 주기: <span id="periodDisplay" class="font-mono text-emerald-400 text-sm font-bold">측정 대기 중</span>
+                    </div>
+                </div>
+
+                <!-- Interactive Simulation Canvas -->
+                <div class="relative w-full h-[380px] sm:h-[420px] bg-slate-950 rounded-xl border border-slate-800 flex items-center justify-center overflow-hidden">
+                    <canvas id="pendulumCanvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+
+                    <!-- Real-time Energy Conversion Overlay Gauge -->
+                    <div class="absolute top-3 left-3 bg-slate-900/80 backdrop-blur border border-slate-700/80 p-2.5 rounded-xl text-[11px] space-y-1.5 w-36 pointer-events-none">
+                        <div class="text-slate-400 font-medium border-b border-slate-800 pb-1 flex justify-between items-center">
+                            <span>실시간 에너지</span>
+                            <i class="fa-solid fa-bolt text-amber-400 text-[10px]"></i>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[10px] text-indigo-300 mb-0.5">
+                                <span>위치 에너지</span>
+                                <span id="epValueText">0%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="epBar" class="h-full bg-indigo-500 transition-all duration-75 w-0"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[10px] text-emerald-300 mb-0.5">
+                                <span>운동 에너지</span>
+                                <span id="ekValueText">0%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="ekBar" class="h-full bg-emerald-500 transition-all duration-75 w-0"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Drag Hint Overlay -->
+                    <div id="dragHint" class="absolute bottom-3 left-1/2 -translate-x-1/2 bg-slate-800/90 text-slate-300 text-xs px-3.5 py-1.5 rounded-full border border-slate-700 pointer-events-none transition-opacity duration-300 shadow-md">
+                        <i class="fa-solid fa-hand-pointer mr-1.5 text-indigo-400"></i> 추를 직접 마우스나 터치로 잡아 끌어 각도를 조절해보세요.
+                    </div>
+                </div>
+
+                <!-- Action Controls Grid -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4">
+                    <button id="btnPlayPause" class="bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-medium py-2.5 px-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-2 text-sm">
+                        <i id="playIcon" class="fa-solid fa-play"></i>
+                        <span id="playText">운동 시작</span>
+                    </button>
+                    <button id="btnReset" class="bg-slate-700 hover:bg-slate-600 active:scale-[0.98] text-slate-200 font-medium py-2.5 px-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-2 text-sm border border-slate-600">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        <span>초기화</span>
+                    </button>
+                    <button id="btnSlowMo" class="bg-slate-700 hover:bg-slate-600 active:scale-[0.98] text-amber-300 font-medium py-2.5 px-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-2 text-sm border border-slate-600">
+                        <i class="fa-solid fa-gauge"></i>
+                        <span id="slowMoText">1.0x 배속</span>
+                    </button>
+                    <button id="btnRecord" class="bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-medium py-2.5 px-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-2 text-sm">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                        <span>결과 기록</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Parameters Sliders Control Panel -->
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-xl space-y-4">
+                <h2 class="text-base font-bold text-indigo-300 flex items-center gap-2 border-b border-slate-700 pb-2">
+                    <i class="fa-solid fa-sliders"></i> 실험 변인 설정
+                </h2>
+
+                <!-- Slider 1: Length -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between items-center text-sm">
+                        <label for="sliderLength" class="text-slate-300 font-medium flex items-center gap-2">
+                            <i class="fa-solid fa-ruler-vertical text-indigo-400"></i> 진자의 길이
+                        </label>
+                        <span class="text-indigo-400 font-bold font-mono text-base"><span id="valLength">50</span> cm</span>
+                    </div>
+                    <input type="range" id="sliderLength" min="20" max="100" step="5" value="50"
+                           class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-500">
+                    <div class="flex justify-between text-[11px] text-slate-500">
+                        <span>20 cm (짧음)</span>
+                        <span>60 cm</span>
+                        <span>100 cm (길음)</span>
+                    </div>
+                </div>
+
+                <!-- Slider 2: Mass -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between items-center text-sm">
+                        <label for="sliderMass" class="text-slate-300 font-medium flex items-center gap-2">
+                            <i class="fa-solid fa-weight-hanging text-amber-400"></i> 추의 질량
+                        </label>
+                        <span class="text-amber-400 font-bold font-mono text-base"><span id="valMass">100</span> g</span>
+                    </div>
+                    <input type="range" id="sliderMass" min="20" max="300" step="10" value="100"
+                           class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                    <div class="flex justify-between text-[11px] text-slate-500">
+                        <span>20 g (가벼움)</span>
+                        <span>160 g</span>
+                        <span>300 g (무거움)</span>
+                    </div>
+                </div>
+
+                <!-- Slider 3: Initial Angle -->
+                <div class="space-y-1.5">
+                    <div class="flex justify-between items-center text-sm">
+                        <label for="sliderAngle" class="text-slate-300 font-medium flex items-center gap-2">
+                            <i class="fa-solid fa-compass text-rose-400"></i> 시작 각도
+                        </label>
+                        <span class="text-rose-400 font-bold font-mono text-base"><span id="valAngle">30</span>°</span>
+                    </div>
+                    <input type="range" id="sliderAngle" min="5" max="60" step="1" value="30"
+                           class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-rose-500">
+                    <div class="flex justify-between text-[11px] text-slate-500">
+                        <span>5° (작은 진폭)</span>
+                        <span>30°</span>
+                        <span>60° (큰 진폭)</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Column: Data Table & Discussion Prompts -->
+        <section class="lg:col-span-5 flex flex-col gap-6">
+
+            <!-- Data Table Card -->
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-xl flex flex-col h-full min-h-[320px]">
+                <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-3">
+                    <h2 class="text-base font-bold text-emerald-400 flex items-center gap-2">
+                        <i class="fa-solid fa-table"></i> 실험 결과 기록표
+                    </h2>
+                    <button id="btnClearTable" class="text-xs text-slate-400 hover:text-rose-400 transition flex items-center gap-1 px-2.5 py-1 bg-slate-700/60 hover:bg-slate-700 rounded-lg border border-slate-600">
+                        <i class="fa-solid fa-trash-can"></i> 전체 비우기
+                    </button>
+                </div>
+
+                <!-- Table Container -->
+                <div class="overflow-x-auto overflow-y-auto max-h-[260px] flex-1 rounded-xl border border-slate-700/80">
+                    <table class="w-full text-center text-xs">
+                        <thead class="bg-slate-900/90 text-slate-300 sticky top-0 z-10 font-semibold border-b border-slate-700">
+                            <tr>
+                                <th class="p-2.5">회차</th>
+                                <th class="p-2.5">길이(cm)</th>
+                                <th class="p-2.5">질량(g)</th>
+                                <th class="p-2.5">각도(°)</th>
+                                <th class="p-2.5 text-emerald-300">1회 주기(s)</th>
+                                <th class="p-2.5">삭제</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="divide-y divide-slate-700/50 text-slate-200">
+                            <tr id="emptyRow" class="text-slate-500 italic">
+                                <td colspan="6" class="py-8">
+                                    조건을 변경하고 [운동 시작] 후 [결과 기록] 버튼을 눌러 데이터를 수집하세요.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mt-2.5 text-[11px] text-slate-400 text-right">
+                    * 주기는 진자가 제자리로 1회 왕복 오고가는 데 걸리는 시간입니다.
+                </div>
+            </div>
+
+            <!-- Discussion Questions Card -->
+            <div class="bg-gradient-to-br from-indigo-950/70 to-slate-800 border border-indigo-800/50 rounded-2xl p-5 shadow-xl space-y-4">
+                <h2 class="text-base font-bold text-amber-300 flex items-center gap-2 border-b border-indigo-800/40 pb-2">
+                    <i class="fa-solid fa-lightbulb"></i> 생각해보기 (탐구 질문)
+                </h2>
+
+                <div class="space-y-3.5 text-sm">
+                    <!-- Question 1 -->
+                    <div class="bg-slate-900/70 p-3.5 rounded-xl border border-indigo-900/50 space-y-1.5">
+                        <p class="font-semibold text-indigo-200 flex items-start gap-2 leading-relaxed">
+                            <span class="bg-indigo-600 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 font-bold">Q1</span>
+                            <span>진자의 1회 왕복 주기(시간)에 영향을 주는 요인은 무엇인가요? 실험 데이터를 비교하여 설명해보세요.</span>
+                        </p>
+                    </div>
+
+                    <!-- Question 2 -->
+                    <div class="bg-slate-900/70 p-3.5 rounded-xl border border-indigo-900/50 space-y-1.5">
+                        <p class="font-semibold text-indigo-200 flex items-start gap-2 leading-relaxed">
+                            <span class="bg-indigo-600 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 font-bold">Q2</span>
+                            <span>추의 질량을 2배, 3배로 늘리거나 처음 각도를 변화시켰을 때 주기는 어떻게 되었나요? 이로부터 알 수 있는 사실은 무엇인가요?</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-950 border-t border-slate-800 py-3 text-center text-xs text-slate-500">
+        중학교 과학 탐구 가상 실험실 | 안전하고 자유로운 원격 탐구 수업용
+    </footer>
+
+    <!-- Notification Toast Modal -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-emerald-600 text-white px-4 py-2.5 rounded-xl shadow-2xl transition-all duration-300 opacity-0 translate-y-4 pointer-events-none flex items-center gap-2 text-sm z-50">
+        <i class="fa-solid fa-check-circle"></i>
+        <span id="toastMsg">실험 결과가 저장되었습니다.</span>
+    </div>
+
+    <script>
+        // Canvas Setup
+        const canvas = document.getElementById('pendulumCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI Element References
+        const sliderLength = document.getElementById('sliderLength');
+        const sliderMass = document.getElementById('sliderMass');
+        const sliderAngle = document.getElementById('sliderAngle');
+
+        const valLength = document.getElementById('valLength');
+        const valMass = document.getElementById('valMass');
+        const valAngle = document.getElementById('valAngle');
+
+        const timeDisplay = document.getElementById('timeDisplay');
+        const cycleDisplay = document.getElementById('cycleDisplay');
+        const periodDisplay = document.getElementById('periodDisplay');
+        const engineStatusDot = document.getElementById('engineStatusDot');
+        const engineStatusText = document.getElementById('engineStatusText');
+
+        const btnPlayPause = document.getElementById('btnPlayPause');
+        const playIcon = document.getElementById('playIcon');
+        const playText = document.getElementById('playText');
+        const btnReset = document.getElementById('btnReset');
+        const btnSlowMo = document.getElementById('btnSlowMo');
+        const slowMoText = document.getElementById('slowMoText');
+        const btnRecord = document.getElementById('btnRecord');
+        const btnClearTable = document.getElementById('btnClearTable');
+        const tableBody = document.getElementById('tableBody');
+        const emptyRow = document.getElementById('emptyRow');
+        const toast = document.getElementById('toast');
+        const toastMsg = document.getElementById('toastMsg');
+        const dragHint = document.getElementById('dragHint');
+
+        const epBar = document.getElementById('epBar');
+        const ekBar = document.getElementById('ekBar');
+        const epValueText = document.getElementById('epValueText');
+        const ekValueText = document.getElementById('ekValueText');
+
+        // Physics Constants & State
+        const g = 9.80665; // Earth gravity m/s^2
+        let lengthMeters = parseFloat(sliderLength.value) / 100;
+        let massKg = parseFloat(sliderMass.value) / 1000;
+        let initialAngleDeg = parseFloat(sliderAngle.value);
+        let angleRad = initialAngleDeg * (Math.PI / 180);
+
+        let angularVelocity = 0;
+        let angularAcceleration = 0;
+
+        let isRunning = false;
+        let timeSpeed = 1.0; // 1.0x or 0.5x slow motion
+        let elapsedTime = 0;
+        let cycleCount = 0;
+        let lastTimestamp = null;
+
+        // Cycle & Period Measurement Variables
+        let lastZeroCrossingTime = null;
+        let measuredPeriod = null;
+        let prevAngleRad = angleRad;
+
+        // Motion Trail Visual Effect History
+        let trailHistory = [];
+
+        // Dragging State
+        let isDragging = false;
+        let recordCount = 0;
+
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+            draw();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function updatePhysics(dt) {
+            if (!isRunning || isDragging) return;
+
+            const effectiveDt = dt * timeSpeed;
+
+            // Sub-stepping for accurate integration without energy drift
+            const steps = 10;
+            const subDt = effectiveDt / steps;
+
+            for (let i = 0; i < steps; i++) {
+                // Pendulum Angular Acceleration: alpha = -(g/L) * sin(theta)
+                angularAcceleration = -(g / lengthMeters) * Math.sin(angleRad);
+                
+                // Euler-Cromer Integration
+                angularVelocity += angularAcceleration * subDt;
+                const nextAngleRad = angleRad + angularVelocity * subDt;
+
+                // Cycle Period Detection: Zero crossing from negative to positive direction
+                if (prevAngleRad < 0 && nextAngleRad >= 0 && angularVelocity > 0) {
+                    if (lastZeroCrossingTime !== null) {
+                        const duration = elapsedTime - lastZeroCrossingTime;
+                        if (duration > 0.3) {
+                            measuredPeriod = duration;
+                            periodDisplay.textContent = `${measuredPeriod.toFixed(2)} 초`;
+                            cycleCount++;
+                            cycleDisplay.textContent = cycleCount;
+                        }
+                    } else {
+                        // First half cycle completion threshold
+                        cycleCount = 1;
+                        cycleDisplay.textContent = cycleCount;
+                    }
+                    lastZeroCrossingTime = elapsedTime;
+                }
+
+                prevAngleRad = angleRad;
+                angleRad = nextAngleRad;
+                elapsedTime += subDt;
+            }
+
+            timeDisplay.textContent = elapsedTime.toFixed(2);
+            updateEnergyGauges();
+        }
+
+        function updateEnergyGauges() {
+            // Mechanical Energy: Ep = m * g * h, Ek = 0.5 * m * (v)^2
+            // Height h relative to lowest point = L * (1 - cos(theta))
+            const maxAngleRad = Math.max(Math.abs(angleRad), initialAngleDeg * Math.PI / 180);
+            const maxH = lengthMeters * (1 - Math.cos(maxAngleRad));
+            const totalEnergy = massKg * g * (maxH > 0 ? maxH : 0.01);
+
+            const h = lengthMeters * (1 - Math.cos(angleRad));
+            const ep = massKg * g * h;
+            const v = angularVelocity * lengthMeters;
+            const ek = 0.5 * massKg * v * v;
+
+            let epPercent = Math.min(100, Math.max(0, Math.round((ep / totalEnergy) * 100)));
+            let ekPercent = Math.min(100, Math.max(0, Math.round((ek / totalEnergy) * 100)));
+
+            // Balance total for visual bar precision
+            if (epPercent + ekPercent > 100) ekPercent = 100 - epPercent;
+
+            epBar.style.width = `${epPercent}%`;
+            ekBar.style.width = `${ekPercent}%`;
+            epValueText.textContent = `${epPercent}%`;
+            ekValueText.textContent = `${ekPercent}%`;
+        }
+
+        function draw() {
+            const width = canvas.width / window.devicePixelRatio;
+            const height = canvas.height / window.devicePixelRatio;
+
+            // Guard against uninitialized or zero-height canvas
+            if (width <= 0 || height <= 0) return;
+
+            ctx.clearRect(0, 0, width, height);
+
+            const pivotX = width / 2;
+            const pivotY = 50;
+
+            // Ensure visual length and bounds remain strictly positive
+            const maxVisualLength = Math.max(50, height - pivotY - 70);
+            const visualLength = Math.max(20, (lengthMeters / 1.0) * maxVisualLength);
+
+            // Bob Position
+            const bobX = pivotX + visualLength * Math.sin(angleRad);
+            const bobY = pivotY + visualLength * Math.cos(angleRad);
+
+            // Record trail position for visual motion blur
+            if (isRunning && !isDragging) {
+                trailHistory.push({ x: bobX, y: bobY });
+                if (trailHistory.length > 12) trailHistory.shift();
+            }
+
+            // Draw Trajectory Trail
+            for (let i = 0; i < trailHistory.length; i++) {
+                const pos = trailHistory[i];
+                const alpha = (i + 1) / trailHistory.length * 0.25;
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, 8, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(99, 102, 241, ${alpha})`;
+                ctx.fill();
+            }
+
+            // Draw Protractor Reference Arc (safeguarded against negative radius)
+            const protractorRadius = Math.max(0, Math.min(visualLength * 0.45, 90));
+            if (protractorRadius > 0) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(pivotX, pivotY, protractorRadius, Math.PI * 0.25, Math.PI * 0.75);
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([3, 3]);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Draw Center Reference Vertical Line
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(pivotX, pivotY);
+            ctx.lineTo(pivotX, pivotY + visualLength + 25);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            ctx.setLineDash([4, 4]);
+            ctx.stroke();
+            ctx.restore();
+
+            // Draw String / Rope
+            ctx.beginPath();
+            ctx.moveTo(pivotX, pivotY);
+            ctx.lineTo(bobX, bobY);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Draw Ceiling Bracket
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(pivotX - 45, pivotY - 12, 90, 12);
+            ctx.fillStyle = '#334155';
+            for (let x = pivotX - 40; x <= pivotX + 30; x += 12) {
+                ctx.beginPath();
+                ctx.moveTo(x, pivotY - 12);
+                ctx.lineTo(x + 8, pivotY - 20);
+                ctx.strokeStyle = '#64748b';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // Pivot Center Point Pin
+            ctx.beginPath();
+            ctx.arc(pivotX, pivotY, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#6366f1';
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Calculate Bob Size scaled by Mass
+            const baseRadius = 14;
+            const extraRadius = ((massKg * 1000) - 20) / (300 - 20) * 14;
+            const bobRadius = baseRadius + extraRadius;
+
+            // Draw Bob (Metallic Gradient)
+            const gradient = ctx.createRadialGradient(
+                bobX - bobRadius * 0.3,
+                bobY - bobRadius * 0.3,
+                bobRadius * 0.1,
+                bobX,
+                bobY,
+                bobRadius
+            );
+            gradient.addColorStop(0, '#fef08a');
+            gradient.addColorStop(0.35, '#f59e0b');
+            gradient.addColorStop(1, '#b45309');
+
+            ctx.beginPath();
+            ctx.arc(bobX, bobY, bobRadius, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Velocity Vector Indicator Arrow (Motion visualizer)
+            if (isRunning && Math.abs(angularVelocity) > 0.05) {
+                const velX = angularVelocity * Math.cos(angleRad) * 18;
+                const velY = -angularVelocity * Math.sin(angleRad) * 18;
+                
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(bobX, bobY);
+                ctx.lineTo(bobX + velX, bobY + velY);
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Draw Angle Text Badge near Bob
+            const currentAngleDeg = (angleRad * (180 / Math.PI)).toFixed(1);
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '500 12px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${currentAngleDeg}°`, bobX, bobY + bobRadius + 18);
+        }
+
+        function animate(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.033);
+            lastTimestamp = timestamp;
+
+            if (isRunning && !isDragging) {
+                updatePhysics(dt);
+            }
+
+            draw();
+            requestAnimationFrame(animate);
+        }
+
+        function syncSlidersAndReset() {
+            lengthMeters = parseFloat(sliderLength.value) / 100;
+            massKg = parseFloat(sliderMass.value) / 1000;
+            initialAngleDeg = parseFloat(sliderAngle.value);
+
+            valLength.textContent = sliderLength.value;
+            valMass.textContent = sliderMass.value;
+            valAngle.textContent = sliderAngle.value;
+
+            resetSimulation();
+        }
+
+        function resetSimulation() {
+            isRunning = false;
+            playIcon.className = "fa-solid fa-play";
+            playText.textContent = "운동 시작";
+            btnPlayPause.className = "bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-medium py-2.5 px-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-2 text-sm";
+
+            engineStatusDot.className = "w-2.5 h-2.5 rounded-full bg-slate-500";
+            engineStatusText.textContent = "실험 정지 중";
+
+            elapsedTime = 0;
+            cycleCount = 0;
+            timeDisplay.textContent = "0.00";
+            cycleDisplay.textContent = "0";
+
+            angleRad = initialAngleDeg * (Math.PI / 180);
+            prevAngleRad = angleRad;
+            angularVelocity = 0;
+            angularAcceleration = 0;
+
+            // Theoretical Period calculation for display ready status: T = 2 * pi * sqrt(L / g)
+            const theoreticalPeriod = 2 * Math.PI * Math.sqrt(lengthMeters / g);
+            measuredPeriod = theoreticalPeriod;
+            periodDisplay.textContent = `${measuredPeriod.toFixed(2)} 초`;
+
+            lastZeroCrossingTime = null;
+            trailHistory = [];
+            lastTimestamp = null;
+
+            updateEnergyGauges();
+            draw();
+        }
+
+        // Event Listeners for Sliders
+        sliderLength.addEventListener('input', syncSlidersAndReset);
+        sliderMass.addEventListener('input', syncSlidersAndReset);
+        sliderAngle.addEventListener('input', syncSlidersAndReset);
+
+        // Play / Pause Button Listener
+        btnPlayPause.addEventListener('click', () => {
+            isRunning = !isRunning;
+            if (isRunning) {
+                playIcon.className = "fa-solid fa-pause";
+                playText.textContent = "일시정지";
+                btnPlayPause.className = "bg-amber-600 hover:bg-amber-500 active:scale-[0.98] text-white font-medium py-2.5 px-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-2 text-sm";
+                engineStatusDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse";
+                engineStatusText.textContent = "진자 운동 진행 중";
+                dragHint.style.opacity = '0';
+            } else {
+                playIcon.className = "fa-solid fa-play";
+                playText.textContent = "계속 운동";
+                btnPlayPause.className = "bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-medium py-2.5 px-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-2 text-sm";
+                engineStatusDot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+                engineStatusText.textContent = "일시정지됨";
+            }
+        });
+
+        // Reset Button
+        btnReset.addEventListener('click', resetSimulation);
+
+        // Slow Motion Toggle (1.0x vs 0.5x)
+        btnSlowMo.addEventListener('click', () => {
+            if (timeSpeed === 1.0) {
+                timeSpeed = 0.5;
+                slowMoText.textContent = "0.5x 배속";
+                btnSlowMo.className = "bg-amber-600 hover:bg-amber-500 active:scale-[0.98] text-white font-medium py-2.5 px-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-2 text-sm border border-amber-500";
+            } else {
+                timeSpeed = 1.0;
+                slowMoText.textContent = "1.0x 배속";
+                btnSlowMo.className = "bg-slate-700 hover:bg-slate-600 active:scale-[0.98] text-amber-300 font-medium py-2.5 px-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-2 text-sm border border-slate-600";
+            }
+        });
+
+        // Record Result to Table
+        btnRecord.addEventListener('click', () => {
+            if (measuredPeriod === null) return;
+
+            recordCount++;
+            if (emptyRow) emptyRow.style.display = 'none';
+
+            const tr = document.createElement('tr');
+            tr.className = "hover:bg-slate-700/50 transition";
+            tr.innerHTML = `
+                <td class="p-2.5 font-mono text-slate-400">${recordCount}</td>
+                <td class="p-2.5 font-mono">${sliderLength.value}</td>
+                <td class="p-2.5 font-mono">${sliderMass.value}</td>
+                <td class="p-2.5 font-mono">${sliderAngle.value}°</td>
+                <td class="p-2.5 font-mono font-bold text-emerald-400">${measuredPeriod.toFixed(2)}</td>
+                <td class="p-2.5">
+                    <button onclick="this.closest('tr').remove(); checkTableEmpty();" class="text-slate-500 hover:text-rose-400 p-1 transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </td>
+            `;
+            tableBody.appendChild(tr);
+            showToast(`실험 #${recordCount} 결과가 표에 저장되었습니다.`);
+        });
+
+        // Clear Table
+        btnClearTable.addEventListener('click', () => {
+            tableBody.innerHTML = '';
+            tableBody.appendChild(emptyRow);
+            emptyRow.style.display = '';
+            recordCount = 0;
+            showToast("기록표가 모두 비워졌습니다.");
+        });
+
+        function checkTableEmpty() {
+            if (tableBody.querySelectorAll('tr').length === 0) {
+                tableBody.appendChild(emptyRow);
+                emptyRow.style.display = '';
+            }
+        }
+
+        function showToast(msg) {
+            toastMsg.textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2500);
+        }
+
+        // Canvas Interactive Touch / Mouse Dragging Handlers
+        function getCanvasCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function handleDragStart(e) {
+            const coords = getCanvasCoords(e);
+            const width = canvas.width / window.devicePixelRatio;
+            const height = canvas.height / window.devicePixelRatio;
+            const pivotX = width / 2;
+            const pivotY = 50;
+
+            const dx = coords.x - pivotX;
+            const dy = coords.y - pivotY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist > 20 && dist < height) {
+                isDragging = true;
+                if (isRunning) {
+                    btnPlayPause.click(); // Pause while dragging
+                }
+                updateAngleFromMouse(coords.x, coords.y);
+            }
+        }
+
+        function handleDragMove(e) {
+            if (!isDragging) return;
+            const coords = getCanvasCoords(e);
+            updateAngleFromMouse(coords.x, coords.y);
+        }
+
+        function handleDragEnd() {
+            if (isDragging) {
+                isDragging = false;
+            }
+        }
+
+        function updateAngleFromMouse(mouseX, mouseY) {
+            const width = canvas.width / window.devicePixelRatio;
+            const pivotX = width / 2;
+            const pivotY = 50;
+
+            const dx = mouseX - pivotX;
+            const dy = mouseY - pivotY;
+
+            let newAngle = Math.atan2(dx, dy);
+            const maxRad = 60 * (Math.PI / 180);
+            newAngle = Math.max(-maxRad, Math.min(maxRad, newAngle));
+
+            angleRad = newAngle;
+            prevAngleRad = angleRad;
+            let degVal = Math.round(Math.abs(newAngle * (180 / Math.PI)));
+            degVal = Math.max(5, Math.min(60, degVal));
+
+            sliderAngle.value = degVal;
+            valAngle.textContent = degVal;
+            initialAngleDeg = degVal;
+
+            angularVelocity = 0;
+            elapsedTime = 0;
+            cycleCount = 0;
+            timeDisplay.textContent = "0.00";
+            cycleDisplay.textContent = "0";
+
+            const theoreticalPeriod = 2 * Math.PI * Math.sqrt(lengthMeters / g);
+            measuredPeriod = theoreticalPeriod;
+            periodDisplay.textContent = `${measuredPeriod.toFixed(2)} 초`;
+
+            updateEnergyGauges();
+            draw();
+        }
+
+        // Attach Canvas Mouse/Touch Event Listeners
+        canvas.addEventListener('mousedown', handleDragStart);
+        window.addEventListener('mousemove', handleDragMove);
+        window.addEventListener('mouseup', handleDragEnd);
+
+        canvas.addEventListener('touchstart', (e) => { handleDragStart(e); e.preventDefault(); }, { passive: false });
+        window.addEventListener('touchmove', handleDragMove);
+        window.addEventListener('touchend', handleDragEnd);
+
+        // Window Load Handler
+        window.onload = function() {
+            resizeCanvas();
+            resetSimulation();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
